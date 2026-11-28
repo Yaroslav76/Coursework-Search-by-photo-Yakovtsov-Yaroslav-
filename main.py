@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from core.metadata import InvalidPhoto, MAX_BYTES, extract_metadata
+from core.recognition import RecognitionUnavailable, recognize_photo
 
 UI = Path(__file__).resolve().parent / "ui"
 ASSETS = {
@@ -70,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._validate_host():
             return
         request = urlsplit(self.path)
-        if request.path != "/api/metadata":
+        if request.path not in ("/api/metadata", "/api/recognize"):
             self._json(404, {"error": "Команда не найдена."})
             return
         if (
@@ -96,9 +97,15 @@ class Handler(BaseHTTPRequestHandler):
             data = self.rfile.read(length)
             if len(data) != length:
                 raise InvalidPhoto("Файл получен не полностью.")
-            result = extract_metadata(data, name)
+            if request.path == "/api/recognize":
+                result = recognize_photo(data)
+            else:
+                result = extract_metadata(data, name)
         except InvalidPhoto as exc:
             self._json(422, {"error": str(exc)})
+            return
+        except RecognitionUnavailable as exc:
+            self._json(503, {"error": str(exc)})
             return
         except TimeoutError:
             self._json(408, {"error": "Истекло время передачи файла."})

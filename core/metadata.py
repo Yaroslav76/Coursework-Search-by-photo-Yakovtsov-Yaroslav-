@@ -2,6 +2,7 @@
 
 import base64
 import math
+from contextlib import contextmanager
 from io import BytesIO
 
 from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
@@ -78,7 +79,8 @@ def thumbnail(image):
     return base64.b64encode(output.getvalue()).decode("ascii")
 
 
-def extract_metadata(data, name):
+@contextmanager
+def open_photo(data):
     if not data:
         raise InvalidPhoto("Файл пуст.")
     if len(data) > MAX_BYTES:
@@ -92,25 +94,7 @@ def extract_metadata(data, name):
             if width * height > MAX_PIXELS:
                 raise InvalidPhoto("Разрешение изображения превышает 25 мегапикселей.")
             image.load()
-            exif = image.getexif()
-            photo_ifd = exif.get_ifd(ExifTags.IFD.Exif) if exif else {}
-            fields = []
-            for tag, key, label, nested in PHOTO_TAGS:
-                source = photo_ifd if nested else exif
-                value = source.get(tag, exif.get(tag))
-                if value is not None and (formatted := display_value(value, as_fraction=key == "ExposureTime")):
-                    fields.append({"key": key, "label": label, "value": formatted})
-            gps = coordinates(exif.get_ifd(ExifTags.IFD.GPSInfo)) if exif else {}
-            return {
-                "file": {
-                    "name": name, "format": image.format, "width": width,
-                    "height": height, "size_bytes": len(data), "color_mode": image.mode,
-                },
-                "exif_present": bool(exif),
-                "exif": fields,
-                "gps": gps,
-                "preview_jpeg": thumbnail(image),
-            }
+            yield image
     except InvalidPhoto:
         raise
     except Image.DecompressionBombError as exc:
@@ -119,3 +103,27 @@ def extract_metadata(data, name):
         raise InvalidPhoto("Файл не распознан. Выберите исправное фото JPEG, PNG или WebP.") from exc
     except (OSError, ValueError, TypeError, OverflowError, SyntaxError) as exc:
         raise InvalidPhoto("Не удалось прочитать изображение или его метаданные.") from exc
+
+
+def extract_metadata(data, name):
+    with open_photo(data) as image:
+        width, height = image.size
+        exif = image.getexif()
+        photo_ifd = exif.get_ifd(ExifTags.IFD.Exif) if exif else {}
+        fields = []
+        for tag, key, label, nested in PHOTO_TAGS:
+            source = photo_ifd if nested else exif
+            value = source.get(tag, exif.get(tag))
+            if value is not None and (formatted := display_value(value, as_fraction=key == "ExposureTime")):
+                fields.append({"key": key, "label": label, "value": formatted})
+        gps = coordinates(exif.get_ifd(ExifTags.IFD.GPSInfo)) if exif else {}
+        return {
+            "file": {
+                "name": name, "format": image.format, "width": width,
+                "height": height, "size_bytes": len(data), "color_mode": image.mode,
+            },
+            "exif_present": bool(exif),
+            "exif": fields,
+            "gps": gps,
+            "preview_jpeg": thumbnail(image),
+        }

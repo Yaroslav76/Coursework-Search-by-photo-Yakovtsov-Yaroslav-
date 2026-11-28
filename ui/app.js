@@ -2,12 +2,16 @@
 
 const elements = Object.fromEntries(
   ["open", "file", "status", "result", "filename", "preview", "properties", "exif",
-   "empty-exif", "gps-option", "empty-gps", "show-gps", "gps", "json", "csv"]
+   "empty-exif", "gps-option", "empty-gps", "show-gps", "gps", "json", "csv",
+   "recognize", "recognition-status", "predictions"]
     .map(id => [id, document.getElementById(id)])
 );
 const gpsKeys = [["latitude", "Широта"], ["longitude", "Долгота"]];
 let current = null;
 let activeRequest = null;
+let currentFile = null;
+let recognitionRequest = null;
+const scoreFormat = new Intl.NumberFormat("ru", {style: "percent", maximumFractionDigits: 1});
 
 function showStatus(message, error = false) {
   elements.status.textContent = message;
@@ -62,6 +66,7 @@ function showResult(report) {
 
 async function analyze(file) {
   activeRequest?.abort();
+  resetRecognition();
   current = null;
   elements.result.hidden = true;
   elements.preview.removeAttribute("src");
@@ -85,10 +90,56 @@ async function analyze(file) {
       return;
     }
     current = payload;
+    currentFile = file;
     showResult(payload);
     showStatus("Файл обработан.");
   } catch (error) {
     if (!request.signal.aborted) showStatus("Нет связи с PhotoMeta. Проверьте запуск программы.", true);
+  }
+}
+
+function setRecognitionStatus(message, error = false) {
+  const status = elements["recognition-status"];
+  status.textContent = message;
+  status.classList.toggle("error", error);
+}
+
+function resetRecognition() {
+  recognitionRequest?.abort();
+  currentFile = null;
+  elements.recognize.disabled = false;
+  elements.predictions.replaceChildren();
+  elements.predictions.hidden = true;
+  setRecognitionStatus("");
+}
+
+async function recognize() {
+  if (!currentFile || elements.recognize.disabled) return;
+  const request = new AbortController();
+  recognitionRequest = request;
+  elements.recognize.disabled = true;
+  elements.predictions.hidden = true;
+  setRecognitionStatus("Модель анализирует изображение…");
+
+  try {
+    const response = await fetch("/api/recognize", {
+      method: "POST", body: currentFile, headers: {"X-PhotoMeta": "1"}, signal: request.signal,
+    });
+    const payload = await response.json();
+    if (request.signal.aborted) return;
+    if (!response.ok) {
+      setRecognitionStatus(payload.error || "Не удалось распознать изображение.", true);
+      return;
+    }
+    showRows(elements.predictions, payload.predictions.map(({label, score}) =>
+      [label, scoreFormat.format(score)]
+    ));
+    elements.predictions.hidden = false;
+    setRecognitionStatus("Варианты и оценки модели");
+  } catch (error) {
+    if (!request.signal.aborted) setRecognitionStatus("Не удалось связаться с PhotoMeta.", true);
+  } finally {
+    if (!request.signal.aborted) elements.recognize.disabled = false;
   }
 }
 
@@ -139,3 +190,5 @@ elements.file.addEventListener("change", () => {
 elements["show-gps"].addEventListener("change", showGps);
 elements.json.addEventListener("click", () => exportResult("json"));
 elements.csv.addEventListener("click", () => exportResult("csv"));
+
+elements.recognize.addEventListener("click", recognize);

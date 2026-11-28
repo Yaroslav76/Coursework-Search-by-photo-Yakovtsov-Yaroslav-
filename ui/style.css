@@ -68,3 +68,15 @@ dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
   .panels { grid-template-columns: 1fr; }
   .picker { align-items: flex-start; flex-direction: column; }
 }
+
+.recognition { margin-top: 14px; }
+.recognition-header {
+  display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+}
+.recognition-header h3 { margin-bottom: 4px; }
+.recognition-status { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.recognition-status:empty { margin: 0; }
+.recognition-status.error { color: #9c2925; }
+.recognition button:disabled { cursor: wait; opacity: .65; }
+.recognition dl { max-width: 480px; margin-top: 4px; }
+.recognition dl div { grid-template-columns: minmax(0, 1fr) auto; }

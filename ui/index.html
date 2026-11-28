@@ -58,6 +58,17 @@
           </div>
         </article>
       </div>
+      <article class="panel recognition" aria-labelledby="recognition-title">
+        <div class="recognition-header">
+          <div>
+            <h3 id="recognition-title">Что на фото?</h3>
+            <p class="muted" id="recognition-note">Модель может ошибаться даже при высокой оценке. Названия объектов выводятся на английском.</p>
+          </div>
+          <button id="recognize" class="outline" type="button" aria-describedby="recognition-note">Распознать изображение</button>
+        </div>
+        <p id="recognition-status" class="recognition-status" role="status" aria-live="polite"></p>
+        <dl id="predictions" hidden></dl>
+      </article>
     </section>
   </main>
 </body>
