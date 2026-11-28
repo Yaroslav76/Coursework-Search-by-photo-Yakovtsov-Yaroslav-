@@ -11,7 +11,7 @@ MODEL_DIR = Path(__file__).resolve().parents[1] / "models"
 MODEL_FILE = MODEL_DIR / "mobilenetv2-12.onnx"
 LABELS_FILE = MODEL_DIR / "synset.txt"
 
-
+#поиск
 class RecognitionUnavailable(RuntimeError):
     """The optional recognition dependencies or model could not be loaded."""
 
