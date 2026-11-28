@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PhotoMeta — метаданные фотографий</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:,">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <strong class="brand"><span class="brand-icon" aria-hidden="true">◎</span> PhotoMeta</strong>
+      <span class="local"><i></i> Локальная обработка</span>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>Метаданные фотографий</h1>
+      <p>Посмотрите свойства файла и параметры съёмки. Сохраните нужные данные в JSON или CSV.</p>
+    </section>
+    <section id="picker" class="picker" aria-label="Выбор фотографии">
+      <div>
+        <h2>Откройте фотографию</h2>
+        <p>JPEG, PNG, WebP · до 24 МиБ и 25 мегапикселей</p>
+      </div>
+      <button id="open" type="button">Выбрать файл</button>
+      <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <section id="result" aria-labelledby="filename" hidden>
+      <div class="result-header">
+        <h2 id="filename"></h2>
+        <div class="actions">
+          <button id="json" type="button" class="outline">Скачать JSON</button>
+          <button id="csv" type="button" class="outline">Скачать CSV</button>
+        </div>
+      </div>
+      <div class="panels">
+        <article class="panel image-panel">
+          <h3>Файл</h3>
+          <img id="preview" alt="Предварительный просмотр фотографии">
+          <dl id="properties"></dl>
+        </article>
+        <article class="panel">
+          <h3>Параметры съёмки</h3>
+          <dl id="exif"></dl>
+          <p id="empty-exif" class="muted" hidden></p>
+          <div class="gps">
+            <h3>Геолокация</h3>
+            <p id="empty-gps" class="muted" hidden>В EXIF нет полной пары координат.</p>
+            <label id="gps-option" class="gps-option" hidden>
+              <input id="show-gps" type="checkbox">
+              Показать координаты и включить их в экспорт
+            </label>
+            <dl id="gps" hidden></dl>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
