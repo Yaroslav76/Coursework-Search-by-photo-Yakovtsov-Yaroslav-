@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import subprocess
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -71,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._validate_host():
             return
         request = urlsplit(self.path)
-        if request.path not in ("/api/metadata", "/api/recognize"):
+        if request.path not in ("/api/metadata", "/api/recognize", "/api/palette"):
             self._json(404, {"error": "Команда не найдена."})
             return
         if (
@@ -87,6 +88,9 @@ class Handler(BaseHTTPRequestHandler):
         if length < 0 or self.headers.get("Transfer-Encoding") is not None:
             self._json(400, {"error": "Некорректная длина запроса."})
             return
+        if request.path == "/api/palette" and length != 96 * 96 * 3:
+            self._json(400, {"error": "Нужен образец RGB размером 96 × 96."})
+            return
         if length > MAX_BYTES:
             self._json(413, {"error": "Размер файла превышает 24 МиБ."})
             return
@@ -97,7 +101,16 @@ class Handler(BaseHTTPRequestHandler):
             data = self.rfile.read(length)
             if len(data) != length:
                 raise InvalidPhoto("Файл получен не полностью.")
-            if request.path == "/api/recognize":
+            if request.path == "/api/palette":
+                try:
+                    module = UI.parent / "java" / "PhotoPalette.java"
+                    process = subprocess.run(["java", str(module)], input=data,
+                                             capture_output=True, check=True, timeout=15)
+                    result = {"colors": process.stdout.decode("ascii").splitlines()}
+                except (OSError, subprocess.SubprocessError):
+                    self._json(503, {"error": "Не удалось запустить палитру. Проверьте OpenJDK 11+ командой java --version и наличие java/PhotoPalette.java."})
+                    return
+            elif request.path == "/api/recognize":
                 result = recognize_photo(data)
             else:
                 result = extract_metadata(data, name)
