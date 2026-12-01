@@ -80,3 +80,6 @@ dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .recognition button:disabled { cursor: wait; opacity: .65; }
 .recognition dl { max-width: 480px; margin-top: 4px; }
 .recognition dl div { grid-template-columns: minmax(0, 1fr) auto; }
+#swatches { display: flex; flex-wrap: wrap; gap: 1rem; }
+#swatches span { display: inline-flex; align-items: center; gap: .45rem; font-family: monospace; }
+#swatches canvas { border: 1px solid #aaa; border-radius: 4px; }

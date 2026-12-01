@@ -3,7 +3,7 @@
 const elements = Object.fromEntries(
   ["open", "file", "status", "result", "filename", "preview", "properties", "exif",
    "empty-exif", "gps-option", "empty-gps", "show-gps", "gps", "json", "csv",
-   "recognize", "recognition-status", "predictions"]
+   "palette", "palette-status", "swatches", "recognize", "recognition-status", "predictions"]
     .map(id => [id, document.getElementById(id)])
 );
 const gpsKeys = [["latitude", "Широта"], ["longitude", "Долгота"]];
@@ -67,6 +67,10 @@ function showResult(report) {
 async function analyze(file) {
   activeRequest?.abort();
   resetRecognition();
+  paletteRequest?.abort();
+  elements.palette.disabled = false;
+  elements.swatches.replaceChildren();
+  elements["palette-status"].textContent = "";
   current = null;
   elements.result.hidden = true;
   elements.preview.removeAttribute("src");
@@ -192,3 +196,44 @@ elements.json.addEventListener("click", () => exportResult("json"));
 elements.csv.addEventListener("click", () => exportResult("csv"));
 
 elements.recognize.addEventListener("click", recognize);
+
+let paletteRequest;
+elements.palette.addEventListener("click", async () => {
+  if (!current || elements.palette.disabled) return;
+  const request = new AbortController();
+  paletteRequest = request;
+  elements.palette.disabled = true;
+  const status = elements["palette-status"];
+  status.textContent = "Выбираем оттенки…";
+  try {
+    await elements.preview.decode();
+    if (request.signal.aborted) return;
+    const sample = document.createElement("canvas");
+    sample.width = sample.height = 96;
+    const ctx = sample.getContext("2d");
+    ctx.drawImage(elements.preview, 0, 0, 96, 96);
+    const rgba = ctx.getImageData(0, 0, 96, 96).data;
+    const rgb = new Uint8Array(96 * 96 * 3);
+    for (let i = 0; i < 96 * 96; i++) rgb.set(rgba.subarray(i * 4, i * 4 + 3), i * 3);
+    const response = await fetch("/api/palette", {method: "POST", body: rgb,
+      headers: {"X-PhotoMeta": "1"}, signal: request.signal});
+    const result = await response.json();
+    if (request.signal.aborted) return;
+    if (!response.ok) throw new Error(result.error);
+    elements.swatches.replaceChildren(...result.colors.map(color => {
+      const item = document.createElement("span");
+      const chip = document.createElement("canvas");
+      chip.width = chip.height = 28;
+      const brush = chip.getContext("2d");
+      brush.fillStyle = color;
+      brush.fillRect(0, 0, 28, 28);
+      item.append(chip, color);
+      return item;
+    }));
+    status.textContent = "";
+  } catch (error) {
+    if (!request.signal.aborted) status.textContent = error.message;
+  } finally {
+    if (!request.signal.aborted) elements.palette.disabled = false;
+  }
+});
